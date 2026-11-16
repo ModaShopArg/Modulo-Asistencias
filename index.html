@@ -282,6 +282,9 @@
                                     {Number(recibo.premios) > 0 && (
                                         <tr><td className="py-1 px-2">{recibo.conceptoPremio || 'Premios / Extras'}</td><td className="py-1 px-2 text-right font-medium">{formatCurrency(recibo.premios)}</td><td></td></tr>
                                     )}
+                                    {Number(recibo.vacaciones) > 0 && (
+                                        <tr><td className="py-1 px-2">Vacaciones</td><td className="py-1 px-2 text-right font-medium">{formatCurrency(recibo.vacaciones)}</td><td></td></tr>
+                                    )}
                                     {Number(recibo.aguinaldo) > 0 && (
                                         <tr><td className="py-1 px-2">S.A.C. (Aguinaldo)</td><td className="py-1 px-2 text-right font-medium">{formatCurrency(recibo.aguinaldo)}</td><td></td></tr>
                                     )}
@@ -608,6 +611,7 @@
                 transporte: 0,
                 premios: 0,
                 conceptoPremio: 'Premios / Extras',
+                vacaciones: 0,
                 aguinaldo: 0,
                 sueldoBasicoManual: '',
                 horasTotalesManual: '',
@@ -629,6 +633,7 @@
                         transporte: editData.transporte,
                         premios: editData.premios,
                         conceptoPremio: editData.conceptoPremio || 'Premios / Extras',
+                        vacaciones: editData.vacaciones || 0,
                         aguinaldo: editData.aguinaldo,
                         sueldoBasicoManual: editData.sueldoBase || '',
                         horasTotalesManual: editData.totalHoras || '',
@@ -772,7 +777,7 @@
                     totalHoras = parseFloat(formData.horasTotalesManual) || 0;
                 }
 
-                const totalHaberes = sueldoBase + Number(formData.presentismo) + Number(formData.transporte) + Number(formData.premios) + Number(formData.aguinaldo);
+                const totalHaberes = sueldoBase + Number(formData.presentismo) + Number(formData.transporte) + Number(formData.premios) + Number(formData.vacaciones) + Number(formData.aguinaldo);
                 const totalDeducciones = Number(formData.descuentoCtaCte) + Number(formData.otrosDescuentos);
                 const neto = totalHaberes - totalDeducciones;
 
@@ -910,6 +915,11 @@
                                             <input type="number" name="premios" value={formData.premios} onChange={handleChange} className="w-full rounded-lg border-slate-300 border p-2" />
                                         </div>
                                     </div>
+                                    <div>
+                                        <label className="block text-xs font-bold text-slate-700 mb-1">Vacaciones ($)</label>
+                                        <input type="number" name="vacaciones" value={formData.vacaciones} onChange={handleChange} className="w-full rounded-lg border-slate-300 border p-2" />
+                                        <p className="text-[10px] text-slate-500 mt-1">Tiene su propio lugar: figura aparte de Premios en el recibo y en el informe.</p>
+                                    </div>
                                 </div>
                             </div>
 
@@ -1041,7 +1051,7 @@
                         const pedRequeridos = Number(escala.ped) || 0;
                         const montoPremio = Number(escala.monto) || 0;
                         if (pedRequeridos > 0 && pedidos >= pedRequeridos) {
-                            detallePremios.push({ concepto: `Premio Armado x ${pedRequeridos} Pedidos`, monto: montoPremio });
+                            detallePremios.push({ concepto: `Premio Armado x ${pedidos} Pedidos`, monto: montoPremio });
                             totalHaberes += montoPremio;
                         }
                     });
@@ -1424,7 +1434,7 @@
                 const consolidado = {};
                 
                 empleados.forEach(emp => {
-                    consolidado[emp.id] = { id: emp.id, nombre: emp.nombre, horasBase: emp.horasBase || 190, mensual: 0, q1: 0, q2: 0, presentismo: 0, aguinaldo: 0, premios: 0, ctaCte: 0, otrosDesc: 0, total: 0, horas: 0, observacion: '' };
+                    consolidado[emp.id] = { id: emp.id, nombre: emp.nombre, horasBase: emp.horasBase || 190, mensual: 0, q1: 0, q2: 0, presentismo: 0, aguinaldo: 0, premios: 0, vacaciones: 0, ctaCte1: 0, ctaCte2: 0, otrosDesc: 0, total: 0, horas: 0, observacion: '' };
                 });
 
                 recibosDelMes.forEach(r => {
@@ -1437,14 +1447,18 @@
                     e.presentismo += Number(r.presentismo) || 0;
                     e.aguinaldo += Number(r.aguinaldo) || 0;
                     e.premios += Number(r.premios) || 0;
+                    e.vacaciones += Number(r.vacaciones) || 0;
                     e.horas += Number(r.totalHoras) || 0;
-                    e.ctaCte += Number(r.descuentoCtaCte) || 0;
+                    // La cuenta corriente se separa por quincena. Lo que no sea de 2da quincena
+                    // (2da, mensual, premios) se imputa a la 1ra para no perder el total.
+                    if (r.tipoLiquidacion === '2da Quincena') e.ctaCte2 += Number(r.descuentoCtaCte) || 0;
+                    else e.ctaCte1 += Number(r.descuentoCtaCte) || 0;
                     e.otrosDesc += Number(r.otrosDescuentos) || 0;
                     e.total += r.neto;
                     
                     if (r.observacion) e.observacion = r.observacion; 
                 });
-                return Object.values(consolidado).filter(d => d.total > 0 || d.ctaCte > 0 || d.otrosDesc > 0);
+                return Object.values(consolidado).filter(d => d.total > 0 || d.ctaCte1 > 0 || d.ctaCte2 > 0 || d.otrosDesc > 0);
             }, [historial, filtroMes, empleados]);
 
             const historialFiltrado = useMemo(() => {
@@ -1538,8 +1552,8 @@
                                         <tr className="bg-slate-200 border-y-2 border-slate-300 text-slate-800">
                                             <th className="py-3 px-3 font-bold border-x border-slate-300 min-w-[120px]">NOMBRE</th>
                                             <th className="py-3 px-3 font-bold text-center border-x border-slate-300 w-24">HS MES</th>
-                                            <th className="py-3 px-3 font-bold text-center border-x border-slate-300 bg-emerald-50 text-emerald-800" colSpan="5">HABERES (SUMAN)</th>
-                                            <th className="py-3 px-3 font-bold text-center border-x border-slate-300 bg-red-50 text-red-800" colSpan="2">DEDUCCIONES (RESTAN)</th>
+                                            <th className="py-3 px-3 font-bold text-center border-x border-slate-300 bg-emerald-50 text-emerald-800" colSpan="7">HABERES (SUMAN)</th>
+                                            <th className="py-3 px-3 font-bold text-center border-x border-slate-300 bg-red-50 text-red-800" colSpan="3">DEDUCCIONES (RESTAN)</th>
                                             <th className="py-3 px-3 font-black text-center border-x border-slate-300 bg-pink-100 text-pink-900 w-32">TOTAL NETO</th>
                                             <th className="py-3 px-3 font-bold text-left border-x border-slate-300 bg-slate-50 text-slate-800 min-w-[150px]">OBSERVACIONES</th>
                                         </tr>
@@ -1547,11 +1561,14 @@
                                             <th className="py-1.5 px-3 border-x border-slate-300"></th>
                                             <th className="py-1.5 px-3 border-x border-slate-300 text-center">Estado</th>
                                             <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Básico/Men</th>
-                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Quincenas</th>
+                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">1ra Quincena</th>
+                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">2da Quincena</th>
                                             <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Presentismo</th>
                                             <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Aguinaldo</th>
                                             <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Premios/Ext</th>
-                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-red-50/50">Cta Cte</th>
+                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Vacaciones</th>
+                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-red-50/50">Cta Cte 1ra Q</th>
+                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-red-50/50">Cta Cte 2da Q</th>
                                             <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-red-50/50">Otros Desc.</th>
                                             <th className="py-1.5 px-3 border-x border-slate-300 bg-pink-50/50"></th>
                                             <th className="py-1.5 px-3 border-x border-slate-300 bg-slate-50">Edición manual</th>
@@ -1559,7 +1576,7 @@
                                     </thead>
                                     <tbody>
                                         {datosInforme.length === 0 ? (
-                                            <tr><td colSpan="11" className="py-12 text-center text-slate-500 font-medium">No hay liquidaciones para este período.</td></tr>
+                                            <tr><td colSpan="14" className="py-12 text-center text-slate-500 font-medium">No hay liquidaciones para este período.</td></tr>
                                         ) : (
                                             datosInforme.map((fila, idx) => {
                                                 const dif = fila.horas - (fila.horasBase || 190);
@@ -1573,11 +1590,14 @@
                                                             {dif === 0 && <div className="text-[10px] text-slate-400 font-bold bg-slate-200 rounded px-1 mt-1 inline-block leading-tight">OK</div>}
                                                         </td>
                                                         <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.mensual)}</td>
-                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.q1 + fila.q2)}</td>
+                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.q1)}</td>
+                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.q2)}</td>
                                                         <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.presentismo)}</td>
                                                         <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.aguinaldo)}</td>
                                                         <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.premios)}</td>
-                                                        <td className="py-2 px-3 text-right text-red-600 font-medium border-x border-slate-200">{formatCurrency(fila.ctaCte)}</td>
+                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.vacaciones)}</td>
+                                                        <td className="py-2 px-3 text-right text-red-600 font-medium border-x border-slate-200">{formatCurrency(fila.ctaCte1)}</td>
+                                                        <td className="py-2 px-3 text-right text-red-600 font-medium border-x border-slate-200">{formatCurrency(fila.ctaCte2)}</td>
                                                         <td className="py-2 px-3 text-right text-red-600 font-medium border-x border-slate-200">{formatCurrency(fila.otrosDesc)}</td>
                                                         <td className="py-2 px-3 text-right font-black text-brand-primary bg-pink-50 border-x border-slate-200">{formatCurrency(fila.total)}</td>
                                                         <td className="py-2 px-3 text-left border-x border-slate-200 bg-slate-50">
@@ -1600,11 +1620,14 @@
                                                 <td className="py-4 px-3">TOTALES DEL MES</td>
                                                 <td className="py-4 px-3 text-center text-slate-500">{datosInforme.reduce((a, b) => a + b.horas, 0)} hs</td>
                                                 <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.mensual, 0))}</td>
-                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.q1 + b.q2, 0))}</td>
+                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.q1, 0))}</td>
+                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.q2, 0))}</td>
                                                 <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.presentismo, 0))}</td>
                                                 <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.aguinaldo, 0))}</td>
                                                 <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.premios, 0))}</td>
-                                                <td className="py-4 px-3 text-right text-red-700">{formatCurrency(datosInforme.reduce((a, b) => a + b.ctaCte, 0))}</td>
+                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.vacaciones, 0))}</td>
+                                                <td className="py-4 px-3 text-right text-red-700">{formatCurrency(datosInforme.reduce((a, b) => a + b.ctaCte1, 0))}</td>
+                                                <td className="py-4 px-3 text-right text-red-700">{formatCurrency(datosInforme.reduce((a, b) => a + b.ctaCte2, 0))}</td>
                                                 <td className="py-4 px-3 text-right text-red-700">{formatCurrency(datosInforme.reduce((a, b) => a + b.otrosDesc, 0))}</td>
                                                 <td className="py-4 px-3 text-right text-lg text-brand-primary font-black">{formatCurrency(datosInforme.reduce((a, b) => a + b.total, 0))}</td>
                                                 <td className="py-4 px-3"></td>
@@ -2718,11 +2741,14 @@
                                             <th className="py-2 px-2 font-bold border border-slate-400 w-40">NOMBRE</th>
                                             <th className="py-2 px-2 font-bold text-center border border-slate-400">HORAS (Dif)</th>
                                             <th className="py-2 px-2 font-bold text-right border border-slate-400">Básico/Men</th>
-                                            <th className="py-2 px-2 font-bold text-right border border-slate-400">Quincenas</th>
+                                            <th className="py-2 px-2 font-bold text-right border border-slate-400">1ra Quinc</th>
+                                            <th className="py-2 px-2 font-bold text-right border border-slate-400">2da Quinc</th>
                                             <th className="py-2 px-2 font-bold text-right border border-slate-400">Presentis</th>
                                             <th className="py-2 px-2 font-bold text-right border border-slate-400">Aguinaldo</th>
                                             <th className="py-2 px-2 font-bold text-right border border-slate-400">Premios</th>
-                                            <th className="py-2 px-2 font-bold text-right border border-slate-400 text-red-700">Cta Cte</th>
+                                            <th className="py-2 px-2 font-bold text-right border border-slate-400">Vacaciones</th>
+                                            <th className="py-2 px-2 font-bold text-right border border-slate-400 text-red-700">Cta Cte 1ra</th>
+                                            <th className="py-2 px-2 font-bold text-right border border-slate-400 text-red-700">Cta Cte 2da</th>
                                             <th className="py-2 px-2 font-bold text-right border border-slate-400 text-red-700">Desc. Ext</th>
                                             <th className="py-2 px-2 font-black text-right border border-slate-400 bg-slate-300 text-lg">TOTAL NETO</th>
                                             <th className="py-2 px-2 font-bold text-left border border-slate-400 w-48">OBSERVACIÓN</th>
@@ -2738,11 +2764,14 @@
                                                     <td className="py-2 px-2 font-bold text-black border border-slate-400">{fila.nombre}</td>
                                                     <td className="py-2 px-2 text-center font-semibold text-slate-800 border border-slate-400">{fila.horas} <span className="text-[10px]">{textDif}</span></td>
                                                     <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.mensual)}</td>
-                                                    <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.q1 + fila.q2)}</td>
+                                                    <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.q1)}</td>
+                                                    <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.q2)}</td>
                                                     <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.presentismo)}</td>
                                                     <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.aguinaldo)}</td>
                                                     <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.premios)}</td>
-                                                    <td className="py-2 px-2 text-right text-red-700 font-medium border border-slate-400">{formatCurrency(fila.ctaCte)}</td>
+                                                    <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.vacaciones)}</td>
+                                                    <td className="py-2 px-2 text-right text-red-700 font-medium border border-slate-400">{formatCurrency(fila.ctaCte1)}</td>
+                                                    <td className="py-2 px-2 text-right text-red-700 font-medium border border-slate-400">{formatCurrency(fila.ctaCte2)}</td>
                                                     <td className="py-2 px-2 text-right text-red-700 font-medium border border-slate-400">{formatCurrency(fila.otrosDesc)}</td>
                                                     <td className="py-2 px-2 text-right font-black text-black bg-slate-100 border border-slate-400 text-base">{formatCurrency(fila.total)}</td>
                                                     <td className="py-2 px-2 text-left text-[11px] text-slate-700 border border-slate-400">{fila.observacion || obsAuto}</td>
@@ -2755,11 +2784,14 @@
                                             <td className="py-3 px-2 border border-slate-400">TOTALES DEL MES</td>
                                             <td className="py-3 px-2 text-center border border-slate-400">{printData.datos.reduce((a, b) => a + b.horas, 0)} hs</td>
                                             <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.mensual, 0))}</td>
-                                            <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.q1 + b.q2, 0))}</td>
+                                            <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.q1, 0))}</td>
+                                            <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.q2, 0))}</td>
                                             <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.presentismo, 0))}</td>
                                             <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.aguinaldo, 0))}</td>
                                             <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.premios, 0))}</td>
-                                            <td className="py-3 px-2 text-right text-red-800 border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.ctaCte, 0))}</td>
+                                            <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.vacaciones, 0))}</td>
+                                            <td className="py-3 px-2 text-right text-red-800 border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.ctaCte1, 0))}</td>
+                                            <td className="py-3 px-2 text-right text-red-800 border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.ctaCte2, 0))}</td>
                                             <td className="py-3 px-2 text-right text-red-800 border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.otrosDesc, 0))}</td>
                                             <td className="py-3 px-2 text-right text-xl font-black border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.total, 0))}</td>
                                             <td className="py-3 px-2 border border-slate-400"></td>
