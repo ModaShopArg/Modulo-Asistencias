@@ -1452,7 +1452,7 @@
                 const consolidado = {};
                 
                 empleados.forEach(emp => {
-                    consolidado[emp.id] = { id: emp.id, nombre: emp.nombre, horasBase: emp.horasBase || 190, mensual: 0, q1: 0, q2: 0, presentismo: 0, aguinaldo: 0, premios: 0, vacaciones: 0, ctaCte: 0, total: 0, horas: 0, observacion: '' };
+                    consolidado[emp.id] = { id: emp.id, nombre: emp.nombre, horasBase: emp.horasBase || 190, basico: Number(emp.sueldoBasico) || 0, mensual: 0, q1: 0, q2: 0, presentismo: 0, aguinaldo: 0, premios: 0, vacaciones: 0, ctaCte: 0, total: 0, horas: 0, observacion: '' };
                 });
 
                 // Pre-escaneo: qué tipos de recibo tiene cada empleado este mes.
@@ -1469,11 +1469,13 @@
                     const tipos = tiposPorEmp[r.empleado.id];
                     const base = Number(r.sueldoBase) || 0;
 
-                    // El básico de cada quincena va a su columna. Un recibo "Mensual" de alguien
-                    // que TAMBIÉN cobra por quincena ese mes es, en realidad, el pago de una
-                    // quincena (se tipeó "Mensual" por costumbre): se muestra en 2da (o en 1ra si
-                    // falta esa). Si el empleado solo tiene recibos mensuales, es un sueldo mensual
-                    // y queda en "Básico/Men". Esto NO cambia el total, solo en qué columna se ve el básico.
+                    // El básico pagado de cada quincena va a su columna. Un recibo "Mensual" de alguien
+                    // que TAMBIÉN cobra por quincena ese mes es, en realidad, el pago de una quincena
+                    // (se tipeó "Mensual" por costumbre): se muestra en 2da (o en 1ra si falta esa).
+                    // Si el empleado SOLO tiene recibos mensuales (cobra por mes), su pago se muestra en
+                    // "2da Quincena" (pedido del usuario). La columna "Básico" muestra el básico CONFIGURADO
+                    // del empleado (emp.sueldoBasico), como referencia, no lo derivado del mes.
+                    // Esto NO cambia el total, solo en qué columna se ve el pago.
                     if (r.tipoLiquidacion === '1ra Quincena') {
                         e.q1 += base;
                     } else if (r.tipoLiquidacion === '2da Quincena') {
@@ -1483,7 +1485,7 @@
                     } else if (tipos.has('2da Quincena') && !tipos.has('1ra Quincena')) {
                         e.q1 += base;
                     } else {
-                        e.mensual += base;
+                        e.q2 += base;
                     }
 
                     e.presentismo += Number(r.presentismo) || 0;
@@ -1591,7 +1593,8 @@
                                         <tr className="bg-slate-200 border-y-2 border-slate-300 text-slate-800">
                                             <th className="py-2 px-2 font-bold border-x border-slate-300 min-w-[110px]">NOMBRE</th>
                                             <th className="py-2 px-1 font-bold text-center border-x border-slate-300 w-20">HS MES</th>
-                                            <th className="py-2 px-1 font-bold text-center border-x border-slate-300 bg-emerald-50 text-emerald-800" colSpan="7">HABERES (SUMAN)</th>
+                                            <th className="py-2 px-1 font-bold text-center border-x border-slate-300 bg-slate-100 text-slate-500" colSpan="1" title="Básico configurado del empleado (referencia, no suma al total)">BÁSICO (REF.)</th>
+                                            <th className="py-2 px-1 font-bold text-center border-x border-slate-300 bg-emerald-50 text-emerald-800" colSpan="6">HABERES (SUMAN)</th>
                                             <th className="py-2 px-1 font-bold text-center border-x border-slate-300 bg-red-50 text-red-800" colSpan="1">DEDUCCIONES</th>
                                             <th className="py-2 px-1 font-black text-center border-x border-slate-300 bg-pink-100 text-pink-900">TOTAL NETO</th>
                                             <th className="py-2 px-2 font-bold text-left border-x border-slate-300 bg-slate-50 text-slate-800 w-28">OBSERVACIONES</th>
@@ -1599,7 +1602,7 @@
                                         <tr className="bg-slate-100 border-b-2 border-slate-300 text-[9px] uppercase text-slate-500">
                                             <th className="py-1 px-2 border-x border-slate-300"></th>
                                             <th className="py-1 px-1 border-x border-slate-300 text-center">Estado</th>
-                                            <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Básico/Men</th>
+                                            <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-slate-100 text-slate-500" title="Básico configurado del empleado (referencia, no suma al total)">Configurado</th>
                                             <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">1ra Quinc.</th>
                                             <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">2da Quinc.</th>
                                             <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Presentismo</th>
@@ -1627,7 +1630,7 @@
                                                             {dif < 0 && <div className="text-[9px] text-red-600 font-bold bg-red-100 rounded px-1 mt-1 inline-block leading-tight" title={`Le faltaron ${Math.abs(dif)} horas para llegar a ${fila.horasBase || 190}`}>{dif}h falta</div>}
                                                             {dif === 0 && <div className="text-[9px] text-slate-400 font-bold bg-slate-200 rounded px-1 mt-1 inline-block leading-tight">OK</div>}
                                                         </td>
-                                                        <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.mensual)}</td>
+                                                        <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-500 italic whitespace-nowrap" title="Básico configurado del empleado (referencia)">{formatCurrencyCompacto(fila.basico)}</td>
                                                         <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.q1)}</td>
                                                         <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.q2)}</td>
                                                         <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.presentismo)}</td>
@@ -1655,7 +1658,7 @@
                                             <tr className="bg-pink-50 text-slate-900 font-bold border-t-2 border-brand-primary">
                                                 <td className="py-3 px-2">TOTALES DEL MES</td>
                                                 <td className="py-3 px-1 text-center text-slate-500 whitespace-nowrap">{redondearHoras(datosInforme.reduce((a, b) => a + b.horas, 0))} hs</td>
-                                                <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.mensual, 0))}</td>
+                                                <td className="py-3 px-1 text-right text-slate-500 italic whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.basico, 0))}</td>
                                                 <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.q1, 0))}</td>
                                                 <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.q2, 0))}</td>
                                                 <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.presentismo, 0))}</td>
@@ -2774,7 +2777,7 @@
                                         <tr className="bg-slate-200 border-y-2 border-slate-400 text-black">
                                             <th className="py-2 px-2 font-bold border border-slate-400 w-40">NOMBRE</th>
                                             <th className="py-2 px-2 font-bold text-center border border-slate-400">HORAS (Dif)</th>
-                                            <th className="py-2 px-2 font-bold text-right border border-slate-400">Básico/Men</th>
+                                            <th className="py-2 px-2 font-bold text-right border border-slate-400 text-slate-500">Básico (ref.)</th>
                                             <th className="py-2 px-2 font-bold text-right border border-slate-400">1ra Quinc</th>
                                             <th className="py-2 px-2 font-bold text-right border border-slate-400">2da Quinc</th>
                                             <th className="py-2 px-2 font-bold text-right border border-slate-400">Presentis</th>
@@ -2796,7 +2799,7 @@
                                                 <tr key={idx} className="border-b border-slate-400">
                                                     <td className="py-2 px-2 font-bold text-black border border-slate-400">{fila.nombre}</td>
                                                     <td className="py-2 px-2 text-center font-semibold text-slate-800 border border-slate-400">{horasR} <span className="text-[10px]">{textDif}</span></td>
-                                                    <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.mensual)}</td>
+                                                    <td className="py-2 px-2 text-right border border-slate-400 text-slate-500 italic">{formatCurrency(fila.basico)}</td>
                                                     <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.q1)}</td>
                                                     <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.q2)}</td>
                                                     <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.presentismo)}</td>
@@ -2814,7 +2817,7 @@
                                         <tr className="bg-slate-300 text-black font-bold">
                                             <td className="py-3 px-2 border border-slate-400">TOTALES DEL MES</td>
                                             <td className="py-3 px-2 text-center border border-slate-400">{printData.datos.reduce((a, b) => a + b.horas, 0)} hs</td>
-                                            <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.mensual, 0))}</td>
+                                            <td className="py-3 px-2 text-right border border-slate-400 text-slate-500 italic">{formatCurrency(printData.datos.reduce((a, b) => a + b.basico, 0))}</td>
                                             <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.q1, 0))}</td>
                                             <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.q2, 0))}</td>
                                             <td className="py-3 px-2 text-right border border-slate-400">{formatCurrency(printData.datos.reduce((a, b) => a + b.presentismo, 0))}</td>

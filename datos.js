@@ -732,15 +732,16 @@ const consolidarMes = (periodo, historial) => {
         const e = m[id] = m[id] || { id, nombre: r.empleado.nombre, q1: 0, q2: 0, mensual: 0, presentismo: 0, aguinaldo: 0, premios: 0, ctaCte: 0, otrosDesc: 0, total: 0, horasLiq: 0 };
         const tipos = tiposPorEmp[id];
         const base = Number(r.sueldoBase) || 0;
-        // Mismo criterio que el informe en pantalla: el básico de cada quincena va a su columna.
+        // Mismo criterio que el informe en pantalla: el básico pagado de cada quincena va a su columna.
         // Un recibo "Mensual" de alguien que TAMBIÉN cobra por quincena ese mes se imputa a la
         // quincena que corresponda (se tipeó "Mensual" por costumbre). Si solo tiene recibos
-        // mensuales, queda como sueldo mensual. No cambia el total, solo la columna del básico.
+        // mensuales (cobra por mes), su pago se muestra en "2da Quincena". La columna "Básico (ref.)"
+        // del Excel muestra el básico CONFIGURADO del empleado, no esto. No cambia el total.
         if (r.tipoLiquidacion === '1ra Quincena') e.q1 += base;
         else if (r.tipoLiquidacion === '2da Quincena') e.q2 += base;
         else if (tipos.has('1ra Quincena') && !tipos.has('2da Quincena')) e.q2 += base;
         else if (tipos.has('2da Quincena') && !tipos.has('1ra Quincena')) e.q1 += base;
-        else e.mensual += base;
+        else e.q2 += base;
         e.presentismo += Number(r.presentismo) || 0;
         e.aguinaldo += Number(r.aguinaldo) || 0;
         e.premios += Number(r.premios) || 0;
@@ -793,7 +794,7 @@ const descargarExcelCEO = async ({ mes, empleados, historial, horarios }) => {
     ]);
 
     const infoEmp = {};
-    empleados.forEach(e => { infoEmp[e.id] = { nombre: e.nombre, puesto: e.puesto || '', horasBase: e.horasBase || 190, grupo: cfg.asignaciones[String(e.id)] || '' }; });
+    empleados.forEach(e => { infoEmp[e.id] = { nombre: e.nombre, puesto: e.puesto || '', horasBase: e.horasBase || 190, grupo: cfg.asignaciones[String(e.id)] || '', basico: Number(e.sueldoBasico) || 0 }; });
 
     const consolidadoMes = consolidarMes(mes, historial);
     const consolidadoAnt = mesAnt ? consolidarMes(mesAnt, historial) : {};
@@ -807,7 +808,7 @@ const descargarExcelCEO = async ({ mes, empleados, historial, horarios }) => {
 
     // ----- Hoja 1: Sueldos y horas -----
     const h1 = [[`Informe de sueldos y horas — ${mes}`], [], [
-        'Empleado', 'Puesto', 'Básico/Men', '1ra Quincena', '2da Quincena', 'Total del mes',
+        'Empleado', 'Puesto', 'Básico (ref.)', '1ra Quincena', '2da Quincena', 'Total del mes',
         'Presentismo', 'Aguinaldo', 'Premios', 'Descuentos', 'Horas liquidadas', 'Horas fichadas', 'Horas base'
     ]];
     const idsMes = Object.keys(consolidadoMes).map(Number).filter(id => {
@@ -820,13 +821,14 @@ const descargarExcelCEO = async ({ mes, empleados, historial, horarios }) => {
         const e = consolidadoMes[id];
         const desc = e.ctaCte + e.otrosDesc;
         const hFich = redondear(horasFichMes[id] || 0);
+        const basicoRef = (infoEmp[id] && infoEmp[id].basico) || 0;
         h1.push([
             nombreDe(id, e.nombre), (infoEmp[id] && infoEmp[id].puesto) || '',
-            redondear(e.mensual), redondear(e.q1), redondear(e.q2), redondear(e.total),
+            redondear(basicoRef), redondear(e.q1), redondear(e.q2), redondear(e.total),
             redondear(e.presentismo), redondear(e.aguinaldo), redondear(e.premios),
             redondear(desc), redondear(e.horasLiq), hFich, (infoEmp[id] && infoEmp[id].horasBase) || 190
         ]);
-        tot1.mensual += e.mensual; tot1.q1 += e.q1; tot1.q2 += e.q2; tot1.total += e.total; tot1.presentismo += e.presentismo;
+        tot1.mensual += basicoRef; tot1.q1 += e.q1; tot1.q2 += e.q2; tot1.total += e.total; tot1.presentismo += e.presentismo;
         tot1.aguinaldo += e.aguinaldo; tot1.premios += e.premios; tot1.desc += desc;
         tot1.horasLiq += e.horasLiq; tot1.horasFich += (horasFichMes[id] || 0);
     });
