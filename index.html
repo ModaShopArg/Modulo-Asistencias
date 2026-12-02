@@ -2780,13 +2780,15 @@
                                     </thead>
                                     <tbody>
                                         {printData.datos.map((fila, idx) => {
-                                            const dif = fila.horas - (fila.horasBase || 190);
+                                            const redondearHoras = (n) => Math.round((Number(n) || 0) * 10) / 10;
+                                            const horasR = redondearHoras(fila.horas);
+                                            const dif = redondearHoras(fila.horas - (fila.horasBase || 190));
                                             const textDif = dif > 0 ? `(+${dif})` : (dif < 0 ? `(${dif})` : `(0)`);
                                             const obsAuto = dif > 0 ? `Horas extra (+${dif}h)` : (dif < 0 ? `Ausentismo (${dif}h)` : 'Jornada completa');
                                             return (
                                                 <tr key={idx} className="border-b border-slate-400">
                                                     <td className="py-2 px-2 font-bold text-black border border-slate-400">{fila.nombre}</td>
-                                                    <td className="py-2 px-2 text-center font-semibold text-slate-800 border border-slate-400">{fila.horas} <span className="text-[10px]">{textDif}</span></td>
+                                                    <td className="py-2 px-2 text-center font-semibold text-slate-800 border border-slate-400">{horasR} <span className="text-[10px]">{textDif}</span></td>
                                                     <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.mensual)}</td>
                                                     <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.q1)}</td>
                                                     <td className="py-2 px-2 text-right border border-slate-400">{formatCurrency(fila.q2)}</td>
