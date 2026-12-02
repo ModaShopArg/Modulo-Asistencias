@@ -78,6 +78,12 @@
         const formatCurrency = (value) => {
             return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', minimumFractionDigits: 2 }).format(value || 0);
         };
+        // Versión compacta (sin centavos), solo para el Reporte Mensual en pantalla, para que entren todas las columnas.
+        const formatCurrencyCompacto = (value) => {
+            return new Intl.NumberFormat('es-AR', { style: 'currency', currency: 'ARS', maximumFractionDigits: 0 }).format(value || 0);
+        };
+        // Redondeo de horas a 1 decimal (evita 214.67000000000002h).
+        const redondearHoras = (n) => Math.round((Number(n) || 0) * 10) / 10;
 
         const Icon = ({ name, className = "w-5 h-5" }) => {
             const icons = {
@@ -97,7 +103,8 @@
                 'upload': <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-8l-4-4m0 0L8 8m4-4v12"></path></svg>,
                 'clock': <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>,
                 'external': <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14"></path></svg>,
-                'lock': <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>
+                'lock': <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z"></path></svg>,
+                'logout': <svg className={className} fill="none" stroke="currentColor" viewBox="0 0 24 24"><path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1"></path></svg>
             };
             return icons[name] || <svg className={className}></svg>;
         };
@@ -1578,30 +1585,30 @@
                             </div>
                             {panelHorarios && <PanelHorarios empleados={empleados} horarios={horarios} onCerrar={() => setPanelHorarios(false)} showToast={showToast} />}
                             
-                            <div className="overflow-x-auto p-6 bg-slate-50/50">
-                                <table className="w-full text-left text-sm border-collapse border border-slate-300 bg-white">
+                            <div className="overflow-x-auto p-2 bg-slate-50/50">
+                                <table className="w-full text-left text-[11px] border-collapse border border-slate-300 bg-white">
                                     <thead>
                                         <tr className="bg-slate-200 border-y-2 border-slate-300 text-slate-800">
-                                            <th className="py-3 px-3 font-bold border-x border-slate-300 min-w-[120px]">NOMBRE</th>
-                                            <th className="py-3 px-3 font-bold text-center border-x border-slate-300 w-24">HS MES</th>
-                                            <th className="py-3 px-3 font-bold text-center border-x border-slate-300 bg-emerald-50 text-emerald-800" colSpan="7">HABERES (SUMAN)</th>
-                                            <th className="py-3 px-3 font-bold text-center border-x border-slate-300 bg-red-50 text-red-800" colSpan="1">DEDUCCIONES (RESTAN)</th>
-                                            <th className="py-3 px-3 font-black text-center border-x border-slate-300 bg-pink-100 text-pink-900 w-32">TOTAL NETO</th>
-                                            <th className="py-3 px-3 font-bold text-left border-x border-slate-300 bg-slate-50 text-slate-800 min-w-[150px]">OBSERVACIONES</th>
+                                            <th className="py-2 px-2 font-bold border-x border-slate-300 min-w-[110px]">NOMBRE</th>
+                                            <th className="py-2 px-1 font-bold text-center border-x border-slate-300 w-20">HS MES</th>
+                                            <th className="py-2 px-1 font-bold text-center border-x border-slate-300 bg-emerald-50 text-emerald-800" colSpan="7">HABERES (SUMAN)</th>
+                                            <th className="py-2 px-1 font-bold text-center border-x border-slate-300 bg-red-50 text-red-800" colSpan="1">DEDUCCIONES</th>
+                                            <th className="py-2 px-1 font-black text-center border-x border-slate-300 bg-pink-100 text-pink-900">TOTAL NETO</th>
+                                            <th className="py-2 px-2 font-bold text-left border-x border-slate-300 bg-slate-50 text-slate-800 w-28">OBSERVACIONES</th>
                                         </tr>
-                                        <tr className="bg-slate-100 border-b-2 border-slate-300 text-[10px] uppercase text-slate-500">
-                                            <th className="py-1.5 px-3 border-x border-slate-300"></th>
-                                            <th className="py-1.5 px-3 border-x border-slate-300 text-center">Estado</th>
-                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Básico/Men</th>
-                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">1ra Quincena</th>
-                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">2da Quincena</th>
-                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Presentismo</th>
-                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Aguinaldo</th>
-                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Premios/Ext</th>
-                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Vacaciones</th>
-                                            <th className="py-1.5 px-3 text-right font-semibold border-x border-slate-300 bg-red-50/50">Cuenta Corriente</th>
-                                            <th className="py-1.5 px-3 border-x border-slate-300 bg-pink-50/50"></th>
-                                            <th className="py-1.5 px-3 border-x border-slate-300 bg-slate-50">Edición manual</th>
+                                        <tr className="bg-slate-100 border-b-2 border-slate-300 text-[9px] uppercase text-slate-500">
+                                            <th className="py-1 px-2 border-x border-slate-300"></th>
+                                            <th className="py-1 px-1 border-x border-slate-300 text-center">Estado</th>
+                                            <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Básico/Men</th>
+                                            <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">1ra Quinc.</th>
+                                            <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">2da Quinc.</th>
+                                            <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Presentismo</th>
+                                            <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Aguinaldo</th>
+                                            <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Premios/Ext</th>
+                                            <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-emerald-50/50">Vacaciones</th>
+                                            <th className="py-1 px-1 text-right font-semibold border-x border-slate-300 bg-red-50/50">Cta. Cte.</th>
+                                            <th className="py-1 px-1 border-x border-slate-300 bg-pink-50/50"></th>
+                                            <th className="py-1 px-2 border-x border-slate-300 bg-slate-50">Edición manual</th>
                                         </tr>
                                     </thead>
                                     <tbody>
@@ -1609,32 +1616,33 @@
                                             <tr><td colSpan="12" className="py-12 text-center text-slate-500 font-medium">No hay liquidaciones para este período.</td></tr>
                                         ) : (
                                             datosInforme.map((fila, idx) => {
-                                                const dif = fila.horas - (fila.horasBase || 190);
+                                                const horasR = redondearHoras(fila.horas);
+                                                const dif = redondearHoras(fila.horas - (fila.horasBase || 190));
                                                 return (
                                                     <tr key={idx} className="border-b border-slate-200 hover:bg-slate-50">
-                                                        <td className="py-2 px-3 font-bold text-slate-800 border-x border-slate-200">{fila.nombre}</td>
-                                                        <td className="py-2 px-2 text-center border-x border-slate-200 bg-slate-50">
-                                                            <div className="font-bold text-slate-700 leading-none">{fila.horas}h</div>
-                                                            {dif > 0 && <div className="text-[10px] text-emerald-600 font-bold bg-emerald-100 rounded px-1 mt-1 inline-block leading-tight" title={`Hizo ${dif} horas más que las ${fila.horasBase || 190} establecidas`}>+{dif}h extra</div>}
-                                                            {dif < 0 && <div className="text-[10px] text-red-600 font-bold bg-red-100 rounded px-1 mt-1 inline-block leading-tight" title={`Le faltaron ${Math.abs(dif)} horas para llegar a ${fila.horasBase || 190}`}>{dif}h falta</div>}
-                                                            {dif === 0 && <div className="text-[10px] text-slate-400 font-bold bg-slate-200 rounded px-1 mt-1 inline-block leading-tight">OK</div>}
+                                                        <td className="py-1.5 px-2 font-bold text-slate-800 border-x border-slate-200">{fila.nombre}</td>
+                                                        <td className="py-1.5 px-1 text-center border-x border-slate-200 bg-slate-50 whitespace-nowrap">
+                                                            <div className="font-bold text-slate-700 leading-none">{horasR}h</div>
+                                                            {dif > 0 && <div className="text-[9px] text-emerald-600 font-bold bg-emerald-100 rounded px-1 mt-1 inline-block leading-tight" title={`Hizo ${dif} horas más que las ${fila.horasBase || 190} establecidas`}>+{dif}h extra</div>}
+                                                            {dif < 0 && <div className="text-[9px] text-red-600 font-bold bg-red-100 rounded px-1 mt-1 inline-block leading-tight" title={`Le faltaron ${Math.abs(dif)} horas para llegar a ${fila.horasBase || 190}`}>{dif}h falta</div>}
+                                                            {dif === 0 && <div className="text-[9px] text-slate-400 font-bold bg-slate-200 rounded px-1 mt-1 inline-block leading-tight">OK</div>}
                                                         </td>
-                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.mensual)}</td>
-                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.q1)}</td>
-                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.q2)}</td>
-                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.presentismo)}</td>
-                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.aguinaldo)}</td>
-                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.premios)}</td>
-                                                        <td className="py-2 px-3 text-right border-x border-slate-200 text-slate-600">{formatCurrency(fila.vacaciones)}</td>
-                                                        <td className="py-2 px-3 text-right text-red-600 font-medium border-x border-slate-200">{formatCurrency(fila.ctaCte)}</td>
-                                                        <td className="py-2 px-3 text-right font-black text-brand-primary bg-pink-50 border-x border-slate-200">{formatCurrency(fila.total)}</td>
-                                                        <td className="py-2 px-3 text-left border-x border-slate-200 bg-slate-50">
-                                                            <input 
+                                                        <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.mensual)}</td>
+                                                        <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.q1)}</td>
+                                                        <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.q2)}</td>
+                                                        <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.presentismo)}</td>
+                                                        <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.aguinaldo)}</td>
+                                                        <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.premios)}</td>
+                                                        <td className="py-1.5 px-1 text-right border-x border-slate-200 text-slate-600 whitespace-nowrap">{formatCurrencyCompacto(fila.vacaciones)}</td>
+                                                        <td className="py-1.5 px-1 text-right text-red-600 font-medium border-x border-slate-200 whitespace-nowrap">{formatCurrencyCompacto(fila.ctaCte)}</td>
+                                                        <td className="py-1.5 px-1 text-right font-black text-brand-primary bg-pink-50 border-x border-slate-200 whitespace-nowrap">{formatCurrencyCompacto(fila.total)}</td>
+                                                        <td className="py-1.5 px-1 text-left border-x border-slate-200 bg-slate-50">
+                                                            <input
                                                                 type="text"
                                                                 value={fila.observacion || ''}
                                                                 onChange={(e) => handleUpdateNotaMensual(fila.id, filtroMes, e.target.value)}
                                                                 placeholder={dif > 0 ? 'Horas extras...' : (dif < 0 ? 'Ausentismo...' : 'Sin novedades')}
-                                                                className="w-full text-[11px] p-1.5 border border-transparent hover:border-slate-300 focus:border-brand-primary focus:bg-white bg-slate-100 rounded outline-none transition-colors"
+                                                                className="w-full text-[10px] p-1 border border-transparent hover:border-slate-300 focus:border-brand-primary focus:bg-white bg-slate-100 rounded outline-none transition-colors"
                                                             />
                                                         </td>
                                                     </tr>
@@ -1645,18 +1653,18 @@
                                     {datosInforme.length > 0 && (
                                         <tfoot>
                                             <tr className="bg-pink-50 text-slate-900 font-bold border-t-2 border-brand-primary">
-                                                <td className="py-4 px-3">TOTALES DEL MES</td>
-                                                <td className="py-4 px-3 text-center text-slate-500">{datosInforme.reduce((a, b) => a + b.horas, 0)} hs</td>
-                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.mensual, 0))}</td>
-                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.q1, 0))}</td>
-                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.q2, 0))}</td>
-                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.presentismo, 0))}</td>
-                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.aguinaldo, 0))}</td>
-                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.premios, 0))}</td>
-                                                <td className="py-4 px-3 text-right">{formatCurrency(datosInforme.reduce((a, b) => a + b.vacaciones, 0))}</td>
-                                                <td className="py-4 px-3 text-right text-red-700">{formatCurrency(datosInforme.reduce((a, b) => a + b.ctaCte, 0))}</td>
-                                                <td className="py-4 px-3 text-right text-lg text-brand-primary font-black">{formatCurrency(datosInforme.reduce((a, b) => a + b.total, 0))}</td>
-                                                <td className="py-4 px-3"></td>
+                                                <td className="py-3 px-2">TOTALES DEL MES</td>
+                                                <td className="py-3 px-1 text-center text-slate-500 whitespace-nowrap">{redondearHoras(datosInforme.reduce((a, b) => a + b.horas, 0))} hs</td>
+                                                <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.mensual, 0))}</td>
+                                                <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.q1, 0))}</td>
+                                                <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.q2, 0))}</td>
+                                                <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.presentismo, 0))}</td>
+                                                <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.aguinaldo, 0))}</td>
+                                                <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.premios, 0))}</td>
+                                                <td className="py-3 px-1 text-right whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.vacaciones, 0))}</td>
+                                                <td className="py-3 px-1 text-right text-red-700 whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.ctaCte, 0))}</td>
+                                                <td className="py-3 px-1 text-right text-base text-brand-primary font-black whitespace-nowrap">{formatCurrencyCompacto(datosInforme.reduce((a, b) => a + b.total, 0))}</td>
+                                                <td className="py-3 px-2"></td>
                                             </tr>
                                         </tfoot>
                                     )}
@@ -2780,7 +2788,6 @@
                                     </thead>
                                     <tbody>
                                         {printData.datos.map((fila, idx) => {
-                                            const redondearHoras = (n) => Math.round((Number(n) || 0) * 10) / 10;
                                             const horasR = redondearHoras(fila.horas);
                                             const dif = redondearHoras(fila.horas - (fila.horasBase || 190));
                                             const textDif = dif > 0 ? `(+${dif})` : (dif < 0 ? `(${dif})` : `(0)`);
@@ -2826,41 +2833,39 @@
 
                     <ConfirmModal isOpen={confirmDialog.isOpen} message={confirmDialog.message} onCancel={() => setConfirmDialog({ isOpen: false })} onConfirm={confirmDialog.onConfirm} />
 
-                    {/* Left Navigation Sidebar with updated branding */}
-                    <div className="w-72 bg-white text-brand-negro flex flex-col border-r border-slate-200 shadow-sm z-20">
-                        <div className="p-6 border-b border-slate-200 border-t-4 border-t-brand-primary">
-                            {/* Brand Header */}
-                            <img src="img/logo-modashop.png" alt="MODASHOP" className="h-10 w-auto object-contain mb-3" />
-                            <p className="text-xs font-black tracking-[0.25em] text-slate-500">SISTEMA DE <span className="text-brand-primary">SUELDOS</span></p>
+                    {/* Left Navigation Sidebar — riel fino (icono + etiqueta) */}
+                    <div className="w-20 bg-white text-brand-negro flex flex-col border-r border-slate-200 shadow-sm z-20">
+                        <div className="py-3 border-b border-slate-200 border-t-4 border-t-brand-primary flex items-center justify-center" title="MODASHOP — Sistema de Sueldos">
+                            {/* Brand Header (isologo) */}
+                            <img src="img/isologo-modashop.png" alt="MODASHOP" className="h-9 w-9 object-contain" />
                         </div>
-                        <nav className="flex-1 p-4 space-y-1.5 overflow-y-auto mt-2">
+                        <nav className="flex-1 py-3 px-1.5 space-y-1 overflow-y-auto">
                             {navItems.map(item => (
-                                <button key={item.id} onClick={() => { setActiveTab(item.id); setEditData(null); }}
-                                    className={`w-full flex items-center gap-3 px-4 py-3.5 rounded-xl transition-all duration-200 ${activeTab === item.id ? 'bg-brand-primary text-white shadow-md shadow-brand-primary/30 translate-x-1' : 'text-slate-600 hover:bg-pink-50 hover:text-brand-primary'}`}>
-                                    <Icon name={item.icon}/> <span className="font-semibold text-sm tracking-wide">{item.label}</span>
+                                <button key={item.id} onClick={() => { setActiveTab(item.id); setEditData(null); }} title={item.label}
+                                    className={`w-full flex flex-col items-center gap-1 px-1 py-2 rounded-xl transition-all duration-200 ${activeTab === item.id ? 'bg-brand-primary text-white shadow-md shadow-brand-primary/30' : 'text-slate-600 hover:bg-pink-50 hover:text-brand-primary'}`}>
+                                    <Icon name={item.icon} className="w-6 h-6"/>
+                                    <span className="font-semibold text-[9px] leading-tight text-center">{item.label}</span>
                                 </button>
                             ))}
                         </nav>
 
                         {/* Acceso directo al Módulo de Asistencias */}
-                        <div className="px-4 pb-4">
-                            <a href="asistencias.html" className="w-full flex items-center justify-center gap-2 px-4 py-3 rounded-xl border-2 border-brand-primary text-brand-primary font-bold text-sm hover:bg-pink-50 transition-colors">
-                                <Icon name="clock" className="w-4 h-4"/> Módulo de Asistencias
+                        <div className="px-1.5 pb-3">
+                            <a href="asistencias.html" title="Ir al Módulo de Asistencias" className="w-full flex flex-col items-center gap-1 px-1 py-2 rounded-xl border-2 border-brand-primary text-brand-primary font-bold hover:bg-pink-50 transition-colors">
+                                <Icon name="clock" className="w-6 h-6"/>
+                                <span className="text-[9px] leading-tight text-center">Módulo Asist.</span>
                             </a>
                         </div>
 
-                        {/* Sync Status Indicator */}
-                        <div className="p-4 border-t border-slate-200">
-                            <div className="flex items-center justify-center gap-2 text-xs font-medium">
-                                {syncStatus === 'connecting' && <><span className="w-2 h-2 rounded-full bg-amber-500 animate-pulse"></span> <span className="text-slate-500">Conectando...</span></>}
-                                {syncStatus === 'synced' && <><span className="w-2 h-2 rounded-full bg-emerald-500"></span> <span className="text-slate-500">En línea (Sincronizado)</span></>}
-                                {syncStatus === 'error' && <><span className="w-2 h-2 rounded-full bg-brand-primary"></span> <span className="text-slate-500">Sin conexión con la nube</span></>}
-                            </div>
-                            <p className="mt-2 text-center text-[10px] text-slate-400 truncate">{usuario.email}</p>
-                            <button onClick={() => { setErrorAcceso(''); Datos.cerrarSesion(); }} className="mt-2 w-full text-center text-xs font-semibold text-slate-500 hover:text-brand-primary transition-colors">
-                                Cerrar Sesión
+                        {/* Sync Status + Logout */}
+                        <div className="py-3 border-t border-slate-200 flex flex-col items-center gap-2">
+                            {syncStatus === 'connecting' && <span className="w-2.5 h-2.5 rounded-full bg-amber-500 animate-pulse" title="Conectando..."></span>}
+                            {syncStatus === 'synced' && <span className="w-2.5 h-2.5 rounded-full bg-emerald-500" title={`En línea (Sincronizado) — ${usuario.email}`}></span>}
+                            {syncStatus === 'error' && <span className="w-2.5 h-2.5 rounded-full bg-brand-primary" title="Sin conexión con la nube"></span>}
+                            <button onClick={() => { setErrorAcceso(''); Datos.cerrarSesion(); }} title="Cerrar Sesión" className="flex flex-col items-center gap-0.5 text-slate-500 hover:text-brand-primary transition-colors">
+                                <Icon name="logout" className="w-5 h-5"/>
+                                <span className="text-[9px] font-semibold">Salir</span>
                             </button>
-                            <div className="mt-3 text-center"><MarcaPSM /></div>
                         </div>
                     </div>
 
